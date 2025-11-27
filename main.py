@@ -8,11 +8,9 @@ from langchain_core.prompts import ChatPromptTemplate
 import json
 import re
 
-# --- CONFIGURATION ---
 DB_NAME = "test.db" 
 DB_URL = f"sqlite:///{DB_NAME}"
 
-# --- FUNCTIONS ---
 
 def extract_schema(db_url):
     """
@@ -47,7 +45,6 @@ def text_to_sql(schema, prompt):
         ("user", "Schema:\n{schema}\n\nQuestion: {user_prompt}\n\nSQL Query:")
     ])
 
-    # UPDATED: Using Llama 3.3 70B (Official Replacement)
     llm = ChatGroq(
         model_name="llama-3.3-70b-versatile", 
         groq_api_key=st.secrets["GROQ_API_KEY"],
@@ -60,16 +57,14 @@ def text_to_sql(schema, prompt):
         response = chain.invoke({"schema": schema, "user_prompt": prompt})
         content = response.content
         
-        # --- CLEANING LOGIC ---
-        # Extract code from markdown blocks if present (```sql ... ```)
         match = re.search(r"```sql(.*?)```", content, re.DOTALL | re.IGNORECASE)
         if match:
             sql = match.group(1).strip()
         else:
-            # Fallback: Remove all backticks and trim if it's just raw code
+            
             sql = content.replace("```", "").strip()
             
-        # Extra safety: remove any leading "SQL Query:" text if the model outputs it
+        
         sql = re.sub(r"^SQL Query:\s*", "", sql, flags=re.IGNORECASE)
             
         return sql
@@ -80,17 +75,17 @@ def get_data_from_database(prompt):
     """
     Main pipeline: Schema -> AI -> SQL -> Execution
     """
-    # 1. Get Schema
+    
     schema = extract_schema(DB_URL)
     
-    # 2. Generate SQL
+   
     sql_query = text_to_sql(schema, prompt)
     
-    # Check if AI failed
+   
     if "Error" in sql_query:
         return None, sql_query
 
-    # 3. Execute SQL safely
+   
     try:
         conn = sqlite3.connect(DB_NAME) 
         results_df = pd.read_sql_query(sql_query, conn)
